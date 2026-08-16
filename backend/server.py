@@ -20,10 +20,16 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field
 import httpx
 
-from emergentintegrations.payments.stripe.checkout import (
-    StripeCheckout,
-    CheckoutSessionRequest,
-)
+try:
+    from emergentintegrations.payments.stripe.checkout import (
+        StripeCheckout,
+        CheckoutSessionRequest,
+    )
+    STRIPE_INTEGRATION_AVAILABLE = True
+except ModuleNotFoundError:
+    StripeCheckout = None
+    CheckoutSessionRequest = None
+    STRIPE_INTEGRATION_AVAILABLE = False
 
 # ────────────────────────────────────────────────────────────────────────────
 # Configuration
@@ -408,6 +414,8 @@ async def stripe_pricing():
 
 @api_router.post("/stripe/checkout")
 async def stripe_checkout(payload: CheckoutCreateRequest, request: Request, user=Depends(get_current_user)):
+    if not STRIPE_INTEGRATION_AVAILABLE:
+        raise HTTPException(status_code=503, detail="Stripe integration not configured on this deployment")
     tier = PRICING_TIERS.get(payload.tier_id)
     if not tier:
         raise HTTPException(status_code=400, detail="Invalid tier")
@@ -445,6 +453,8 @@ async def stripe_checkout(payload: CheckoutCreateRequest, request: Request, user
 
 @api_router.get("/stripe/status/{session_id}")
 async def stripe_status(session_id: str, request: Request, user=Depends(get_current_user)):
+    if not STRIPE_INTEGRATION_AVAILABLE:
+        raise HTTPException(status_code=503, detail="Stripe integration not configured on this deployment")
     txn = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
     if not txn:
         raise HTTPException(status_code=404, detail="Transaction not found")
@@ -493,6 +503,8 @@ async def stripe_status(session_id: str, request: Request, user=Depends(get_curr
 
 @api_router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
+    if not STRIPE_INTEGRATION_AVAILABLE:
+        return JSONResponse(status_code=200, content={"received": True, "warning": "stripe integration not configured"})
     body = await request.body()
     sig = request.headers.get("Stripe-Signature", "")
     host_url = str(request.base_url)

@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   backend:
     build:
@@ -10,8 +8,10 @@ services:
       - "8001:8001"
     environment:
       - ENVIRONMENT=development
-      - MONGODB_URL=mongodb://mongo:27017/aether
+      - MONGO_URL=mongodb://mongo:27017
+      - DB_NAME=aether
       - JWT_SECRET=${JWT_SECRET:-your-secret-key-change-in-production}
+      - STRIPE_API_KEY=${STRIPE_API_KEY:-sk_test_placeholder}
     depends_on:
       - mongo
     volumes:
@@ -59,15 +59,12 @@ services:
       start_period: 5s
 
   mongo:
-    image: mongo:7-alpine
+    image: mongo:7
     container_name: aether-mongo
     ports:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
-    environment:
-      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER:-admin}
-      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:-password}
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test
       interval: 10s
